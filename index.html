@@ -1,0 +1,59 @@
+<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yangi hayot food</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17120f;color:#fff6e6;font:16px/1.45 system-ui,sans-serif}
+h1,h2,h3,.big{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;line-height:1.05;margin:.3em 0}
+header{position:sticky;top:0;background:#17120f;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 4%;z-index:2;border-bottom:3px solid #ffb000}
+section{padding:28px 4%}h1{font-size:clamp(44px,11vw,120px)}h2{font-size:40px}
+.hero{background:#d7261e;text-align:center;padding:50px 4%}.hero span{font-size:90px}
+button,select{font:inherit;font-weight:700;border:0;border-radius:30px;padding:10px 18px;background:#ffb000;color:#17120f;cursor:pointer}
+button.g{background:#3a302a;color:#fff6e6}
+.run{overflow:hidden;white-space:nowrap;background:#ffb000;color:#17120f;font-size:26px;padding:8px}.run div{display:inline-block;animation:r 20s linear infinite}
+@keyframes r{to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.run div{animation:none}}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.card{background:#fff6e6;color:#17120f;border-radius:18px;padding:16px;overflow-wrap:anywhere}.pic{height:170px;display:grid;place-items:center;font-size:80px}.pic img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+input,textarea{font:inherit;width:100%;padding:11px;margin:5px 0;border-radius:10px;border:2px solid #998}
+dialog{width:min(440px,94vw);border:0;border-radius:18px;background:#fff6e6;color:#17120f}
+.warn{background:#d7261e;color:#fff;padding:10px;border-radius:10px}
+</style>
+<header><b class="big" style="font-size:24px">🍔 Yangi hayot food</b><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),som=n=>n.toLocaleString('ru')+' so‘m';
+const ICON={Burger:'🍔',Lavash:'🌯',Pitsa:'🍕',Ichimlik:'🥤'};let S,cart={};
+async function api(u,body){const r=await fetch('/api/'+u,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function act(u,body){try{await api(u,body);await load();return true}catch(e){alert(e.message);return false}}
+async function load(){S=await api('state');draw()}
+const open=h=>{$('#dlg').innerHTML=h+'<button class="g" onclick="dlg.close()">Yopish</button>';if(!$('#dlg').open)$('#dlg').showModal()};
+const form=f=>Object.fromEntries(new FormData(f));
+function draw(){const me=S.me,n=Object.values(cart).reduce((a,b)=>a+b,0);
+ $('#nav').innerHTML=(me?.admin?'':`<button onclick="showCart()">Savat ${n}</button> <button class="g" onclick="support()">Yordamchi</button> `)+(me?(me.admin?'':`<button class="g" onclick="myOrders()">Buyurtmalarim</button> `)+`<button class="g" onclick="act('logout',{}).then(()=>{cart={};dlg.close()})">Chiqish</button>`:`<button class="g" onclick="auth()">Kirish</button>`);
+ if(me?.admin)return admin();
+ const cats=[...new Set(S.products.map(p=>p.cat))];
+ $('#app').innerHTML=`<div class="hero"><span>🍔🌯🍕</span><h1>Och qoldingizmi?<br>Yetkazib beramiz!</h1><p>Issiq burger, lavash va pitsa uyingizgacha.</p><button onclick="menu.scrollIntoView()">Buyurtma berish</button></div>
+ <div class="run big"><div>${'Buyurtma bering 🔥 Tez yetkazib berish 🛵 '.repeat(8)}</div></div>
+ <section id="menu">${cats.map(c=>`<h2>${esc(c)}</h2><div class="grid">${S.products.filter(p=>p.cat===c).map(p=>`<div class="card"><div class="pic">${p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}">`:ICON[c]||'🍟'}</div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><b>${som(p.price)}</b> <button onclick="add('${p.id}',1)">Qo‘shish</button></div>`).join('')}</div>`).join('')}</section>
+ <section class="hero"><h2>🛵 Yetkazib berish</h2><p>Buyurtma bering, manzilni yozing, kuryerimiz olib boradi.</p></section>`}
+function add(i,d){cart[i]=Math.min(20,(cart[i]||0)+d);if(cart[i]<1)delete cart[i];draw();if($('#dlg').open)showCart()}
+function showCart(){let t=0;const rows=Object.entries(cart).map(([i,q])=>{const p=S.products.find(p=>p.id===i);if(!p)return'';t+=p.price*q;return `<p>${esc(p.name)} × ${q} <button onclick="add('${i}',-1)">−</button> <button onclick="add('${i}',1)">+</button></p>`}).join('');
+ open(`<h2>Savat</h2>${rows||'<p>Savat bo‘sh. Menyudan taom tanlang.</p>'}<b>Jami: ${som(t)}</b><p>To‘lov: ${esc(S.pay)}</p>${rows?`<textarea id="adr" placeholder="Manzil: tuman, ko‘cha, uy, mo‘ljal"></textarea><button onclick="order()">Zakaz qilish</button> `:''}`)}
+async function order(){if(!S.me)return auth();if(await act('order',{address:adr.value,items:Object.entries(cart).map(([id,q])=>({id,q}))})){cart={};draw();open('<h2>Buyurtma qabul qilindi</h2><p>Admin siz bilan bog‘lanadi.</p>')}}
+function auth(reg){open(reg?`<h2>Ro‘yxatdan o‘tish</h2><p class="warn">Diqqat! Xato raqam kiritsangiz, admin siz bilan bog‘lana olmaydi va buyurtmangiz bajarilmaydi.</p>
+<form onsubmit="event.preventDefault();act('register',form(this)).then(ok=>ok&&dlg.close())"><input name="name" placeholder="Ismingiz" required><input name="phone" id="ph" type="tel" value="+998" maxlength="17" required>
+${S.otp?`<button type="button" onclick="act2()">SMS kod olish</button><input name="code" inputmode="numeric" placeholder="SMS kod" required>`:''}<input name="password" type="password" minlength="8" placeholder="Parol (kamida 8 belgi)" required><label><input type="checkbox" required style="width:auto"> Raqamimni tekshirdim, to‘g‘ri</label><br><button>Ro‘yxatdan o‘tish</button></form>`
+:`<h2>Kirish</h2><form onsubmit="event.preventDefault();act('login',form(this)).then(ok=>ok&&dlg.close())"><input name="login" placeholder="+998... raqamingiz yoki login" required><input name="password" type="password" placeholder="Parol" required><button>Kirish</button></form><p><button onclick="auth(true)">Ro‘yxatdan o‘tish</button></p>`)}
+async function act2(){try{await api('code',{phone:ph.value});alert('Kod yuborildi')}catch(e){alert(e.message)}}
+const items=o=>o.items.map(i=>esc(i.name)+' × '+i.q).join(', ');
+function myOrders(){open('<h2>Buyurtmalarim</h2>'+(S.orders.map(o=>`<p><b>${esc(o.status)}</b>: ${items(o)}, ${som(o.total)}${o.paid?' (to‘langan)':''}</p>`).join('')||'<p>Hali buyurtma yo‘q.</p>'))}
+function support(){if(!S.me)return auth();open('<h2>Yordamchi</h2>'+(S.msgs.map(m=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)}</p>`).join('')||'<p>Savolingizni yozing, javob beramiz.</p>')+`<textarea id="msg" maxlength="500"></textarea><button onclick="act('msg',{text:msg.value}).then(ok=>ok&&support())">Yuborish</button> `)}
+function admin(){const users=[...new Set(S.msgs.map(m=>m.uid))];
+ $('#app').innerHTML=`<section><h2>Buyurtmalar</h2><button onclick="load()">Yangilash</button><div class="grid">${S.orders.map(o=>`<div class="card"><b>#${o.id} ${esc(o.name)}</b><br><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.address)}<p>${items(o)}<br><b>${som(o.total)}</b><br>${new Date(o.date).toLocaleString('ru')}</p>
+<select onchange="act('admin/order',{id:'${o.id}',status:this.value})">${['Yangi','Tayyorlanmoqda','Yo‘lda','Yetkazildi','Bekor'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select> <button onclick="act('admin/order',{id:'${o.id}',paid:${!o.paid}})">${o.paid?'✅ To‘langan':'To‘lanmagan'}</button></div>`).join('')||'<p>Hali buyurtma yo‘q.</p>'}</div></section>
+ <section><h2>Mahsulotlar</h2><button onclick="edit()">+ Yangi mahsulot</button><div class="grid">${S.products.map(p=>`<div class="card"><b>${esc(p.name)}</b><br>${som(p.price)} ${p.on?'':'(yashirilgan)'}<br><button onclick="edit('${p.id}')">O‘zgartirish</button></div>`).join('')}</div></section>
+ <section><h2>To‘lov ma’lumoti</h2><textarea id="pay">${esc(S.pay)}</textarea><button onclick="act('admin/pay',{pay:pay.value}).then(ok=>ok&&alert('Saqlandi'))">Saqlash</button></section>
+ <section><h2>Yordam xabarlari</h2>${users.map(u=>`<div class="card">${S.msgs.filter(m=>m.uid===u).map(m=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)}</p>`).join('')}<input id="a${u}" placeholder="Javob"><button onclick="act('msg',{uid:'${u}',text:$('#a${u}').value})">Javob berish</button></div>`).join('<br>')||'Xabar yo‘q.'}</section>`}
+function edit(i){const p=S.products.find(p=>p.id===i)||{name:'',cat:'Burger',price:'',desc:'',on:true};
+ open(`<h2>Mahsulot</h2><form onsubmit="saveP(event,'${i||''}')"><input name="name" value="${esc(p.name)}" placeholder="Nomi" required><input name="cat" value="${esc(p.cat)}" placeholder="Turi" required><input name="price" type="number" value="${p.price}" placeholder="Narxi (so‘m)" required><textarea name="desc" placeholder="Tavsif">${esc(p.desc)}</textarea>Rasm (500 KB gacha)<input type="file" id="file" accept="image/png,image/jpeg,image/webp"><label><input name="on" type="checkbox" style="width:auto" ${p.on?'checked':''}> Saytda ko‘rinsin</label><br><button>Saqlash</button></form>${i?`<p><button onclick="confirm('O‘chirilsinmi?')&&act('admin/product',{id:'${i}',remove:1}).then(()=>dlg.close())">O‘chirish</button></p>`:''}`)}
+async function saveP(e,i){e.preventDefault();const d=form(e.target),f=$('#file').files[0];d.id=i;d.price=+d.price;
+ if(f){if(f.size>5e5)return alert('Rasm 500 KB dan kichik bo‘lsin');d.img=await new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(f)})}
+ if(await act('admin/product',d))dlg.close()}
+load();
+</script></html>
