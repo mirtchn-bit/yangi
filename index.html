@@ -1,59 +1,865 @@
-<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yangi hayot food</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#17120f;color:#fff6e6;font:16px/1.45 system-ui,sans-serif}
-h1,h2,h3,.big{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;line-height:1.05;margin:.3em 0}
-header{position:sticky;top:0;background:#17120f;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 4%;z-index:2;border-bottom:3px solid #ffb000}
-section{padding:28px 4%}h1{font-size:clamp(44px,11vw,120px)}h2{font-size:40px}
-.hero{background:#d7261e;text-align:center;padding:50px 4%}.hero span{font-size:90px}
-button,select{font:inherit;font-weight:700;border:0;border-radius:30px;padding:10px 18px;background:#ffb000;color:#17120f;cursor:pointer}
-button.g{background:#3a302a;color:#fff6e6}
-.run{overflow:hidden;white-space:nowrap;background:#ffb000;color:#17120f;font-size:26px;padding:8px}.run div{display:inline-block;animation:r 20s linear infinite}
-@keyframes r{to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.run div{animation:none}}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
-.card{background:#fff6e6;color:#17120f;border-radius:18px;padding:16px;overflow-wrap:anywhere}.pic{height:170px;display:grid;place-items:center;font-size:80px}.pic img{width:100%;height:100%;object-fit:cover;border-radius:12px}
-input,textarea{font:inherit;width:100%;padding:11px;margin:5px 0;border-radius:10px;border:2px solid #998}
-dialog{width:min(440px,94vw);border:0;border-radius:18px;background:#fff6e6;color:#17120f}
-.warn{background:#d7261e;color:#fff;padding:10px;border-radius:10px}
-</style>
-<header><b class="big" style="font-size:24px">🍔 Yangi hayot food</b><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
-<script>
-const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),som=n=>n.toLocaleString('ru')+' so‘m';
-const ICON={Burger:'🍔',Lavash:'🌯',Pitsa:'🍕',Ichimlik:'🥤'};let S,cart={};
-async function api(u,body){const r=await fetch('/api/'+u,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
-async function act(u,body){try{await api(u,body);await load();return true}catch(e){alert(e.message);return false}}
-async function load(){S=await api('state');draw()}
-const open=h=>{$('#dlg').innerHTML=h+'<button class="g" onclick="dlg.close()">Yopish</button>';if(!$('#dlg').open)$('#dlg').showModal()};
-const form=f=>Object.fromEntries(new FormData(f));
-function draw(){const me=S.me,n=Object.values(cart).reduce((a,b)=>a+b,0);
- $('#nav').innerHTML=(me?.admin?'':`<button onclick="showCart()">Savat ${n}</button> <button class="g" onclick="support()">Yordamchi</button> `)+(me?(me.admin?'':`<button class="g" onclick="myOrders()">Buyurtmalarim</button> `)+`<button class="g" onclick="act('logout',{}).then(()=>{cart={};dlg.close()})">Chiqish</button>`:`<button class="g" onclick="auth()">Kirish</button>`);
- if(me?.admin)return admin();
- const cats=[...new Set(S.products.map(p=>p.cat))];
- $('#app').innerHTML=`<div class="hero"><span>🍔🌯🍕</span><h1>Och qoldingizmi?<br>Yetkazib beramiz!</h1><p>Issiq burger, lavash va pitsa uyingizgacha.</p><button onclick="menu.scrollIntoView()">Buyurtma berish</button></div>
- <div class="run big"><div>${'Buyurtma bering 🔥 Tez yetkazib berish 🛵 '.repeat(8)}</div></div>
- <section id="menu">${cats.map(c=>`<h2>${esc(c)}</h2><div class="grid">${S.products.filter(p=>p.cat===c).map(p=>`<div class="card"><div class="pic">${p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}">`:ICON[c]||'🍟'}</div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><b>${som(p.price)}</b> <button onclick="add('${p.id}',1)">Qo‘shish</button></div>`).join('')}</div>`).join('')}</section>
- <section class="hero"><h2>🛵 Yetkazib berish</h2><p>Buyurtma bering, manzilni yozing, kuryerimiz olib boradi.</p></section>`}
-function add(i,d){cart[i]=Math.min(20,(cart[i]||0)+d);if(cart[i]<1)delete cart[i];draw();if($('#dlg').open)showCart()}
-function showCart(){let t=0;const rows=Object.entries(cart).map(([i,q])=>{const p=S.products.find(p=>p.id===i);if(!p)return'';t+=p.price*q;return `<p>${esc(p.name)} × ${q} <button onclick="add('${i}',-1)">−</button> <button onclick="add('${i}',1)">+</button></p>`}).join('');
- open(`<h2>Savat</h2>${rows||'<p>Savat bo‘sh. Menyudan taom tanlang.</p>'}<b>Jami: ${som(t)}</b><p>To‘lov: ${esc(S.pay)}</p>${rows?`<textarea id="adr" placeholder="Manzil: tuman, ko‘cha, uy, mo‘ljal"></textarea><button onclick="order()">Zakaz qilish</button> `:''}`)}
-async function order(){if(!S.me)return auth();if(await act('order',{address:adr.value,items:Object.entries(cart).map(([id,q])=>({id,q}))})){cart={};draw();open('<h2>Buyurtma qabul qilindi</h2><p>Admin siz bilan bog‘lanadi.</p>')}}
-function auth(reg){open(reg?`<h2>Ro‘yxatdan o‘tish</h2><p class="warn">Diqqat! Xato raqam kiritsangiz, admin siz bilan bog‘lana olmaydi va buyurtmangiz bajarilmaydi.</p>
-<form onsubmit="event.preventDefault();act('register',form(this)).then(ok=>ok&&dlg.close())"><input name="name" placeholder="Ismingiz" required><input name="phone" id="ph" type="tel" value="+998" maxlength="17" required>
-${S.otp?`<button type="button" onclick="act2()">SMS kod olish</button><input name="code" inputmode="numeric" placeholder="SMS kod" required>`:''}<input name="password" type="password" minlength="8" placeholder="Parol (kamida 8 belgi)" required><label><input type="checkbox" required style="width:auto"> Raqamimni tekshirdim, to‘g‘ri</label><br><button>Ro‘yxatdan o‘tish</button></form>`
-:`<h2>Kirish</h2><form onsubmit="event.preventDefault();act('login',form(this)).then(ok=>ok&&dlg.close())"><input name="login" placeholder="+998... raqamingiz yoki login" required><input name="password" type="password" placeholder="Parol" required><button>Kirish</button></form><p><button onclick="auth(true)">Ro‘yxatdan o‘tish</button></p>`)}
-async function act2(){try{await api('code',{phone:ph.value});alert('Kod yuborildi')}catch(e){alert(e.message)}}
-const items=o=>o.items.map(i=>esc(i.name)+' × '+i.q).join(', ');
-function myOrders(){open('<h2>Buyurtmalarim</h2>'+(S.orders.map(o=>`<p><b>${esc(o.status)}</b>: ${items(o)}, ${som(o.total)}${o.paid?' (to‘langan)':''}</p>`).join('')||'<p>Hali buyurtma yo‘q.</p>'))}
-function support(){if(!S.me)return auth();open('<h2>Yordamchi</h2>'+(S.msgs.map(m=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)}</p>`).join('')||'<p>Savolingizni yozing, javob beramiz.</p>')+`<textarea id="msg" maxlength="500"></textarea><button onclick="act('msg',{text:msg.value}).then(ok=>ok&&support())">Yuborish</button> `)}
-function admin(){const users=[...new Set(S.msgs.map(m=>m.uid))];
- $('#app').innerHTML=`<section><h2>Buyurtmalar</h2><button onclick="load()">Yangilash</button><div class="grid">${S.orders.map(o=>`<div class="card"><b>#${o.id} ${esc(o.name)}</b><br><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.address)}<p>${items(o)}<br><b>${som(o.total)}</b><br>${new Date(o.date).toLocaleString('ru')}</p>
-<select onchange="act('admin/order',{id:'${o.id}',status:this.value})">${['Yangi','Tayyorlanmoqda','Yo‘lda','Yetkazildi','Bekor'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select> <button onclick="act('admin/order',{id:'${o.id}',paid:${!o.paid}})">${o.paid?'✅ To‘langan':'To‘lanmagan'}</button></div>`).join('')||'<p>Hali buyurtma yo‘q.</p>'}</div></section>
- <section><h2>Mahsulotlar</h2><button onclick="edit()">+ Yangi mahsulot</button><div class="grid">${S.products.map(p=>`<div class="card"><b>${esc(p.name)}</b><br>${som(p.price)} ${p.on?'':'(yashirilgan)'}<br><button onclick="edit('${p.id}')">O‘zgartirish</button></div>`).join('')}</div></section>
- <section><h2>To‘lov ma’lumoti</h2><textarea id="pay">${esc(S.pay)}</textarea><button onclick="act('admin/pay',{pay:pay.value}).then(ok=>ok&&alert('Saqlandi'))">Saqlash</button></section>
- <section><h2>Yordam xabarlari</h2>${users.map(u=>`<div class="card">${S.msgs.filter(m=>m.uid===u).map(m=>`<p><b>${esc(m.from)}:</b> ${esc(m.text)}</p>`).join('')}<input id="a${u}" placeholder="Javob"><button onclick="act('msg',{uid:'${u}',text:$('#a${u}').value})">Javob berish</button></div>`).join('<br>')||'Xabar yo‘q.'}</section>`}
-function edit(i){const p=S.products.find(p=>p.id===i)||{name:'',cat:'Burger',price:'',desc:'',on:true};
- open(`<h2>Mahsulot</h2><form onsubmit="saveP(event,'${i||''}')"><input name="name" value="${esc(p.name)}" placeholder="Nomi" required><input name="cat" value="${esc(p.cat)}" placeholder="Turi" required><input name="price" type="number" value="${p.price}" placeholder="Narxi (so‘m)" required><textarea name="desc" placeholder="Tavsif">${esc(p.desc)}</textarea>Rasm (500 KB gacha)<input type="file" id="file" accept="image/png,image/jpeg,image/webp"><label><input name="on" type="checkbox" style="width:auto" ${p.on?'checked':''}> Saytda ko‘rinsin</label><br><button>Saqlash</button></form>${i?`<p><button onclick="confirm('O‘chirilsinmi?')&&act('admin/product',{id:'${i}',remove:1}).then(()=>dlg.close())">O‘chirish</button></p>`:''}`)}
-async function saveP(e,i){e.preventDefault();const d=form(e.target),f=$('#file').files[0];d.id=i;d.price=+d.price;
- if(f){if(f.size>5e5)return alert('Rasm 500 KB dan kichik bo‘lsin');d.img=await new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(f)})}
- if(await act('admin/product',d))dlg.close()}
-load();
-</script></html>
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yangi hayot food — Mazali Fast Food</title>
+  <style>
+    :root {
+      --blue: #0057b8;
+      --blue-dark: #003d82;
+      --green: #00a651;
+      --green-dark: #00823f;
+      --white: #ffffff;
+      --bg: #f4f7fb;
+      --text: #102033;
+      --muted: #5a6b7f;
+      --danger: #d93025;
+      --shadow: 0 12px 30px rgba(0, 87, 184, 0.12);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+    /* HEADER */
+    header {
+      position: sticky; top: 0; z-index: 1000;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 3px solid var(--green);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+    }
+    .nav {
+      max-width: 1200px; margin: 0 auto; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 900; font-size: 1.35rem; color: var(--blue); text-decoration: none;
+      letter-spacing: -0.5px;
+    }
+    .logo-badge {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--blue), var(--green));
+      color: var(--white); display: grid; place-items: center; font-size: 1.2rem;
+      box-shadow: 0 6px 14px rgba(0,166,81,0.3);
+    }
+    .nav-links { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .nav-links a {
+      color: var(--text); text-decoration: none; font-weight: 700; font-size: 0.95rem;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--blue); }
+    .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .btn {
+      border: none; cursor: pointer; font-weight: 800; border-radius: 999px;
+      padding: 10px 18px; font-size: 0.9rem; transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { background: var(--green); color: var(--white); box-shadow: 0 6px 16px rgba(0,166,81,0.28); }
+    .btn-primary:hover { background: var(--green-dark); }
+    .btn-blue { background: var(--blue); color: var(--white); box-shadow: 0 6px 16px rgba(0,87,184,0.25); }
+    .btn-blue:hover { background: var(--blue-dark); }
+    .btn-outline { background: var(--white); color: var(--blue); border: 2px solid var(--blue); }
+    .btn-danger { background: var(--danger); color: var(--white); }
+
+    /* HERO */
+    .hero {
+      background: linear-gradient(125deg, var(--blue) 0%, #0070c9 55%, var(--green) 100%);
+      color: var(--white);
+      padding: 72px 20px 80px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-inner {
+      max-width: 1200px; margin: 0 auto;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center;
+    }
+    .hero-tag {
+      display: inline-block; background: rgba(255,255,255,0.18);
+      padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 0.85rem;
+      margin-bottom: 16px; letter-spacing: 0.4px;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 4.5vw, 3.6rem); line-height: 1.06; font-weight: 900;
+      margin-bottom: 18px; text-transform: uppercase;
+    }
+    .hero p { font-size: 1.1rem; line-height: 1.6; opacity: 0.95; margin-bottom: 28px; max-width: 540px; }
+    .hero-btns { display: flex; gap: 14px; flex-wrap: wrap; }
+    .hero-visual {
+      display: flex; justify-content: center; align-items: center;
+    }
+    .hero-visual img {
+      width: 100%; max-width: 440px; border-radius: 28px;
+      box-shadow: 0 24px 50px rgba(0,0,0,0.28);
+      border: 5px solid rgba(255,255,255,0.85);
+      animation: floatSoft 4s ease-in-out infinite;
+      object-fit: cover;
+    }
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+
+    /* TICKER */
+    .ticker {
+      background: var(--green); color: var(--white); padding: 12px 0; overflow: hidden;
+      font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; font-size: 0.92rem;
+    }
+    .ticker-track {
+      display: flex; gap: 48px; width: max-content;
+      animation: marquee 24s linear infinite;
+    }
+    @keyframes marquee {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    /* SECTIONS */
+    .container { max-width: 1200px; margin: 0 auto; padding: 56px 20px; }
+    .section-title {
+      font-size: clamp(1.7rem, 3vw, 2.4rem); font-weight: 900; color: var(--blue);
+      margin-bottom: 10px; text-transform: uppercase;
+    }
+    .section-sub { color: var(--muted); margin-bottom: 28px; font-size: 1rem; }
+
+    /* FILTERS */
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 26px; }
+    .filter-btn {
+      background: var(--white); color: var(--blue); border: 2px solid #d5e2f2;
+      padding: 9px 18px; border-radius: 999px; font-weight: 800; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--blue); color: var(--white); border-color: var(--blue);
+    }
+
+    /* MENU GRID */
+    .menu-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 22px;
+    }
+    .card {
+      background: var(--white); border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow); border: 1px solid #e4edf7;
+      display: flex; flex-direction: column;
+      transition: transform 0.25s, box-shadow 0.25s;
+    }
+    .card:hover { transform: translateY(-6px); box-shadow: 0 18px 36px rgba(0,87,184,0.18); }
+    .card img { width: 100%; height: 185px; object-fit: cover; }
+    .card-body { padding: 18px; display: flex; flex-direction: column; flex: 1; }
+    .card-cat {
+      font-size: 0.75rem; font-weight: 900; color: var(--green); text-transform: uppercase;
+      margin-bottom: 6px; letter-spacing: 0.6px;
+    }
+    .card-title { font-size: 1.15rem; font-weight: 900; color: var(--text); margin-bottom: 6px; }
+    .card-desc { font-size: 0.9rem; color: var(--muted); line-height: 1.45; margin-bottom: 14px; flex: 1; }
+    .sizes { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .size-pill {
+      padding: 5px 10px; border-radius: 8px; border: 1.5px solid #cfdceb;
+      font-size: 0.78rem; font-weight: 800; cursor: pointer; background: var(--white); color: var(--text);
+    }
+    .size-pill.active { background: var(--blue); color: var(--white); border-color: var(--blue); }
+    .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .price { font-size: 1.15rem; font-weight: 900; color: var(--blue); }
+
+    /* DELIVERY BANNER */
+    .delivery-strip {
+      background: var(--white); border-radius: 24px; padding: 34px;
+      box-shadow: var(--shadow); border-left: 8px solid var(--green);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px;
+    }
+    .del-item h3 { color: var(--blue); font-size: 1.1rem; margin-bottom: 6px; }
+    .del-item p { color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(10, 25, 47, 0.62);
+      display: none; align-items: center; justify-content: center; z-index: 2000; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--white); width: 100%; max-width: 520px; max-height: 90vh;
+      overflow-y: auto; border-radius: 22px; padding: 26px; position: relative;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+      animation: fadeUp 0.25s ease-out;
+    }
+    .modal.wide { max-width: 920px; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px; width: 34px; height: 34px;
+      border-radius: 50%; border: none; background: #edf2f8; font-weight: 900; cursor: pointer;
+    }
+    .modal h2 { color: var(--blue); margin-bottom: 14px; font-weight: 900; }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-weight: 800; font-size: 0.88rem; margin-bottom: 6px; }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%; padding: 11px 14px; border: 2px solid #d5e2f2; border-radius: 12px;
+      font-size: 0.95rem; outline: none; transition: border 0.2s;
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+      border-color: var(--blue);
+    }
+    .warning-box {
+      background: #fff3f2; border: 1.5px solid #f5b7b1; color: #9c231c;
+      padding: 12px; border-radius: 12px; font-size: 0.86rem; font-weight: 700; margin-bottom: 14px;
+      line-height: 1.45;
+    }
+    .error-msg { color: var(--danger); font-size: 0.85rem; font-weight: 700; margin-top: 6px; display: none; }
+
+    /* CART ITEMS */
+    .cart-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 0; border-bottom: 1px solid #e6edf6;
+    }
+    .cart-total {
+      display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 900;
+      color: var(--blue); margin: 16px 0;
+    }
+
+    /* ADMIN TABS */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      padding: 8px 16px; border-radius: 10px; border: none; cursor: pointer;
+      font-weight: 800; background: #e8f0fa; color: var(--blue);
+    }
+    .tab-btn.active { background: var(--blue); color: var(--white); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px; border-bottom: 1px solid #e4edf7; text-align: left; }
+    th { background: #f0f5fb; color: var(--blue); font-weight: 900; }
+
+    /* SUPPORT FLOAT BUTTON */
+    .support-fab {
+      position: fixed; right: 22px; bottom: 22px; z-index: 1500;
+      background: linear-gradient(135deg, var(--blue), var(--green));
+      color: var(--white); border: none; border-radius: 999px;
+      padding: 14px 20px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 12px 28px rgba(0,87,184,0.35);
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--blue-dark); color: var(--white); padding: 12px 22px;
+      border-radius: 999px; font-weight: 800; z-index: 3000; display: none;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    }
+
+    /* FOOTER */
+    footer {
+      background: var(--blue-dark); color: var(--white); padding: 36px 20px; text-align: center;
+      border-top: 5px solid var(--green);
+    }
+    footer p { opacity: 0.9; font-size: 0.92rem; margin-top: 6px; }
+
+    @media (max-width: 820px) {
+      .hero-inner { grid-template-columns: 1fr; text-align: center; }
+      .hero p { margin-left: auto; margin-right: auto; }
+      .hero-btns { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="nav">
+      <a href="#top" class="logo">
+        <span class="logo-badge">YH</span>
+        <span>Yangi hayot food</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#menu">Menyu</a>
+        <a href="#delivery">Yetkazib berish</a>
+        <a href="#" onclick="openModal('supportModal'); return false;">Support</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn btn-outline" id="authBtn" onclick="openAuthModal()">Kirish / Ro‘yxatdan o‘tish</button>
+        <button class="btn btn-blue" onclick="openCartModal()">🛒 Savat (<span id="cartCount">0</span>)</button>
+        <button class="btn btn-primary" onclick="openAdminModal()">Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero" id="top">
+    <div class="hero-inner">
+      <div>
+        <span class="hero-tag">🚀 30 DAQIQADA ISSIQ YETKAZIB BERISH</span>
+        <h1>Yangi hayot food — Haqiqiy maza!</h1>
+        <p>Kichkina, o‘rtacha va katta burgerlar, suvli lavashlar, issiq pitsalar va xit combo to‘plamlar. Onlayn buyurtma bering, admin orqali tezkor tasdiqlang!</p>
+        <div class="hero-btns">
+          <a href="#menu" class="btn btn-primary" style="text-decoration:none;">Menyuni ko‘rish</a>
+          <button class="btn btn-outline" onclick="openAuthModal()">Ro‘yxatdan o‘tish</button>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80" alt="Yangi hayot Burger">
+      </div>
+    </div>
+  </section>
+
+  <!-- TICKER -->
+  <div class="ticker">
+    <div class="ticker-track">
+      <span>🍔 YANGI HAYOT BURGER</span>
+      <span>🌯 MAZALI LAVASH</span>
+      <span>🍕 ISSIQ PITSA</span>
+      <span>🚀 TEZKOR YETKAZIB BERISH</span>
+      <span>🔥 100% HALOL VA YANGI MAHSULOTLAR</span>
+      <span>🍔 YANGI HAYOT BURGER</span>
+      <span>🌯 MAZALI LAVASH</span>
+      <span>🍕 ISSIQ PITSA</span>
+      <span>🚀 TEZKOR YETKAZIB BERISH</span>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <main class="container" id="menu">
+    <h2 class="section-title">Bizning Menyu</h2>
+    <p class="section-sub">O‘lchamni tanlang (Kichkina / O‘rtacha / Katta) va savatga qo‘shing.</p>
+    <div class="filters" id="categoryFilters"></div>
+    <div class="menu-grid" id="menuGrid"></div>
+  </main>
+
+  <!-- DELIVERY INFO -->
+  <section class="container" id="delivery">
+    <div class="delivery-strip">
+      <div class="del-item">
+        <h3>🚚 Tezkor yetkazib berish</h3>
+        <p>Toshkent va Yangi hayot hududi bo‘ylab buyurtmalar 25–40 daqiqada issiq yetkaziladi.</p>
+      </div>
+      <div class="del-item">
+        <h3>📱 Xavfsiz ro‘yxatdan o‘tish</h3>
+        <p>Faqat O‘zbekistonda ishlaydigan haqiqiy mobil raqamlar qabul qilinadi (+998 90, 91, 93, 94, 95, 97, 98, 99, 33, 50, 55, 77, 88).</p>
+      </div>
+      <div class="del-item">
+        <h3>💳 Admin orqali to‘lov</h3>
+        <p>Buyurtmadan so‘ng admin siz bilan bog‘lanib, to‘lovni (Naqd / Karta / Click / Payme) tasdiqlaydi.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <h3>Yangi hayot food</h3>
+    <p>Eng mazali burger, lavash va pitsalar — doim yangi va issiq.</p>
+    <p>© 2026 Yangi hayot food. Barcha huquqlar himoyalangan.</p>
+  </footer>
+
+  <!-- SUPPORT FAB -->
+  <button class="support-fab" onclick="openModal('supportModal')">💬 Support</button>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('authModal')">✕</button>
+      <h2>Ro‘yxatdan o‘tish / Kirish</h2>
+      <div class="warning-box">
+        ⚠️ DIQQAT: Agar xato nomer kiritsangiz, admin siz bilan bog‘lana olmaydi va zakazingiz hech qanday zakaz qilinmaydi!
+      </div>
+      <div class="form-group">
+        <label>Ismingiz</label>
+        <input type="text" id="regName" placeholder="Masalan: Sardor" />
+      </div>
+      <div class="form-group">
+        <label>Telefon raqam (O‘zbekiston)</label>
+        <input type="tel" id="regPhone" placeholder="+998931234567" maxlength="13" />
+        <div class="error-msg" id="phoneErr"></div>
+      </div>
+      <div class="form-group">
+        <label>Yetkazib berish manzili</label>
+        <input type="text" id="regAddress" placeholder="Yangi hayot tumani, uy/xonadon" />
+      </div>
+      <div class="form-group">
+        <label>Parol</label>
+        <input type="password" id="regPass" placeholder="Kamida 6 ta belgi" />
+      </div>
+      <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="registerUser()">Tasdiqlash va Saqlash</button>
+    </div>
+  </div>
+
+  <!-- CART MODAL -->
+  <div class="modal-backdrop" id="cartModal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('cartModal')">✕</button>
+      <h2>🛒 Savatingiz</h2>
+      <div id="cartItems"></div>
+      <div class="cart-total">
+        <span>Jami:</span>
+        <span id="cartTotal">0 so‘m</span>
+      </div>
+      <div class="form-group">
+        <label>To‘lov turi (Admin tasdiqlaydi)</label>
+        <select id="paymentMethod">
+          <option value="Naqd (Yetkazganda)">Naqd (Yetkazganda)</option>
+          <option value="Click / Payme (Admin orqali)">Click / Payme (Admin orqali)</option>
+          <option value="Bank kartasi">Bank kartasi (Admin orqali)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Izoh (ixtiyoriy)</label>
+        <textarea id="orderNote" rows="2" placeholder="Masalan: achchiq sous solmang"></textarea>
+      </div>
+      <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="placeOrder()">Buyurtma berish</button>
+    </div>
+  </div>
+
+  <!-- SUPPORT MODAL -->
+  <div class="modal-backdrop" id="supportModal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('supportModal')">✕</button>
+      <h2>💬 Support — Yordamchi</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;">Savolingiz yoki muammoingiz bo‘lsa yozing, admin tezda javob beradi.</p>
+      <div class="form-group">
+        <label>Telefon raqamingiz</label>
+        <input type="tel" id="supPhone" placeholder="+998931234567" />
+      </div>
+      <div class="form-group">
+        <label>Xabaringiz</label>
+        <textarea id="supMsg" rows="3" placeholder="Savolingizni yozing..."></textarea>
+      </div>
+      <button class="btn btn-blue" style="width:100%; justify-content:center;" onclick="sendSupport()">Yuborish</button>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal wide">
+      <button class="modal-close" onclick="closeModal('adminModal')">✕</button>
+      <h2>🛡 Admin Panel — Yangi hayot food</h2>
+
+      <!-- ADMIN LOGIN -->
+      <div id="adminLoginView">
+        <div class="form-group">
+          <label>Admin Login</label>
+          <input type="text" id="adminLoginInput" placeholder="Login" />
+        </div>
+        <div class="form-group">
+          <label>Admin Parol</label>
+          <input type="password" id="adminPassInput" placeholder="Parol" />
+        </div>
+        <button class="btn btn-primary" onclick="loginAdmin()">Kirish</button>
+      </div>
+
+      <!-- ADMIN DASHBOARD -->
+      <div id="adminDashView" style="display:none;">
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchAdminTab('orders', this)">Buyurtmalar</button>
+          <button class="tab-btn" onclick="switchAdminTab('products', this)">Mahsulotlar</button>
+          <button class="tab-btn" onclick="switchAdminTab('support', this)">Support xabarlar</button>
+          <button class="btn btn-danger" style="margin-left:auto;" onclick="logoutAdmin()">Chiqish</button>
+        </div>
+
+        <div id="tab-orders"></div>
+
+        <div id="tab-products" style="display:none;">
+          <h3 style="margin-bottom:10px; color:var(--blue);">Yangi mahsulot qo‘shish / Tahrirlash</h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:10px; margin-bottom:14px;">
+            <input type="text" id="prodName" placeholder="Mahsulot nomi" />
+            <select id="prodCat">
+              <option value="Burger">Burger</option>
+              <option value="Lavash">Lavash</option>
+              <option value="Pitsa">Pitsa</option>
+              <option value="Ichimlik">Ichimlik</option>
+            </select>
+            <input type="number" id="prodPrice" placeholder="Asosiy narx (so‘m)" />
+            <input type="text" id="prodImg" placeholder="Rasm URL manzili" />
+          </div>
+          <textarea id="prodDesc" rows="2" placeholder="Tavsifi..." style="width:100%; padding:10px; border-radius:10px; border:2px solid #d5e2f2; margin-bottom:10px;"></textarea>
+          <button class="btn btn-primary" onclick="addProduct()">+ Mahsulot qo‘shish</button>
+          <div id="adminProductsList" style="margin-top:18px;"></div>
+        </div>
+
+        <div id="tab-support" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // XAVFSIZLIK: XSS himoyasi
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      }[s]));
+    }
+
+    // SHA-256 parol xeshlash
+    async function sha256(text) {
+      const data = new TextEncoder().encode(text);
+      const hash = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // O'ZBEKISTON OPERATOR KODLARINI TEKSHIRISH
+    const UZ_CODES = ['90','91','93','94','95','97','98','99','33','50','55','77','88','20'];
+    function validateUzPhone(phone) {
+      const cleaned = phone.replace(/[\s\-()]/g, '');
+      const match = cleaned.match(/^(?:\+998|998)?(\d{2})(\d{7})$/);
+      if (!match) return { valid: false, msg: "Raqam +998931234567 ko‘rinishida 9 ta raqam bo‘lishi kerak!" };
+      if (!UZ_CODES.includes(match[1])) {
+        return { valid: false, msg: `Noto‘g‘ri operator kodi (${match[1]}). Faqat O‘zbekiston kodlari (90, 91, 93, 94, 95, 97, 98, 99, 33, 50, 55, 77, 88) qabul qilinadi!` };
+      }
+      return { valid: true, formatted: `+998${match[1]}${match[2]}` };
+    }
+
+    // BOSHLANG'ICH MAHSULOTLAR
+    const defaultProducts = [
+      {
+        id: 1, name: "Yangi hayot Burger", cat: "Burger", price: 28000,
+        desc: "Mol go‘shti, pishloq, yangi pomidor va maxsus sous.",
+        img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=700&q=80"
+      },
+      {
+        id: 2, name: "Double Cheese Burger", cat: "Burger", price: 36000,
+        desc: "Ikki qavat go‘sht, ikki qavat cheddar pishloq.",
+        img: "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=700&q=80"
+      },
+      {
+        id: 3, name: "Tandoor Lavash", cat: "Lavash", price: 30000,
+        desc: "Suvli go‘sht, chips, bodring va pomidor bilan.",
+        img: "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=700&q=80"
+      },
+      {
+        id: 4, name: "Pepperoni Pitsa", cat: "Pitsa", price: 55000,
+        desc: "Xushta’m pepperoni, motsarella pishloqi va tomat sousi.",
+        img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=700&q=80"
+      },
+      {
+        id: 5, name: "Muzdek Cola", cat: "Ichimlik", price: 10000,
+        desc: "Muzdek tetiklantiruvchi ichimlik.",
+        img: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=700&q=80"
+      }
+    ];
+
+    const SIZE_MULT = { "Kichkina": 1, "O‘rtacha": 1.25, "Katta": 1.5 };
+
+    let products = JSON.parse(localStorage.getItem('yh_products')) || defaultProducts;
+    let orders = JSON.parse(localStorage.getItem('yh_orders')) || [];
+    let supportMsgs = JSON.parse(localStorage.getItem('yh_support')) || [];
+    let currentUser = JSON.parse(localStorage.getItem('yh_user')) || null;
+    let cart = [];
+    let selectedCat = 'Barchasi';
+    let selectedSizes = {};
+
+    function saveData() {
+      localStorage.setItem('yh_products', JSON.stringify(products));
+      localStorage.setItem('yh_orders', JSON.stringify(orders));
+      localStorage.setItem('yh_support', JSON.stringify(supportMsgs));
+      if (currentUser) localStorage.setItem('yh_user', JSON.stringify(currentUser));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 2800);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openAuthModal() {
+      if (currentUser) {
+        document.getElementById('regName').value = currentUser.name;
+        document.getElementById('regPhone').value = currentUser.phone;
+        document.getElementById('regAddress').value = currentUser.address;
+      }
+      openModal('authModal');
+    }
+    function openCartModal() { renderCart(); openModal('cartModal'); }
+    function openAdminModal() { openModal('adminModal'); }
+
+    // MENU RENDER
+    function renderFilters() {
+      const cats = ['Barchasi', ...new Set(products.map(p => p.cat))];
+      document.getElementById('categoryFilters').innerHTML = cats.map(c =>
+        `<button class="filter-btn ${c === selectedCat ? 'active' : ''}" onclick="setCategory('${escapeHTML(c)}')">${escapeHTML(c)}</button>`
+      ).join('');
+    }
+    function setCategory(cat) { selectedCat = cat; renderFilters(); renderMenu(); }
+
+    function selectSize(id, size) { selectedSizes[id] = size; renderMenu(); }
+
+    function renderMenu() {
+      const list = selectedCat === 'Barchasi' ? products : products.filter(p => p.cat === selectedCat);
+      document.getElementById('menuGrid').innerHTML = list.map(p => {
+        const size = selectedSizes[p.id] || 'Kichkina';
+        const price = Math.round(p.price * (p.cat === 'Ichimlik' ? 1 : SIZE_MULT[size]) / 1000) * 1000;
+        const sizeButtons = p.cat === 'Ichimlik' ? '' :
+          `<div class="sizes">
+            ${Object.keys(SIZE_MULT).map(s =>
+              `<button class="size-pill ${s === size ? 'active' : ''}" onclick="selectSize(${p.id}, '${s}')">${s}</button>`
+            ).join('')}
+          </div>`;
+        return `
+          <div class="card">
+            <img src="${escapeHTML(p.img)}" alt="${escapeHTML(p.name)}">
+            <div class="card-body">
+              <span class="card-cat">${escapeHTML(p.cat)}</span>
+              <h3 class="card-title">${escapeHTML(p.name)}</h3>
+              <p class="card-desc">${escapeHTML(p.desc)}</p>
+              ${sizeButtons}
+              <div class="card-footer">
+                <span class="price">${price.toLocaleString()} so‘m</span>
+                <button class="btn btn-primary" onclick="addToCart(${p.id}, '${p.cat === 'Ichimlik' ? 'Standart' : size}', ${price})">+ Savat</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // CART
+    function addToCart(id, size, price) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      const existing = cart.find(x => x.id === id && x.size === size);
+      if (existing) existing.qty++;
+      else cart.push({ id, name: p.name, size, price, qty: 1 });
+      updateCartCount();
+      showToast(`${p.name} (${size}) savatga qo‘shildi`);
+    }
+
+    function updateCartCount() {
+      document.getElementById('cartCount').textContent = cart.reduce((a, b) => a + b.qty, 0);
+    }
+
+    function renderCart() {
+      const el = document.getElementById('cartItems');
+      if (!cart.length) {
+        el.innerHTML = `<p style="color:var(--muted); padding:16px 0;">Savatingiz hozircha bo‘sh.</p>`;
+        document.getElementById('cartTotal').textContent = "0 so‘m";
+        return;
+      }
+      let total = 0;
+      el.innerHTML = cart.map((item, idx) => {
+        total += item.price * item.qty;
+        return `
+          <div class="cart-item">
+            <div>
+              <strong>${escapeHTML(item.name)}</strong> (${escapeHTML(item.size)})<br>
+              <small>${item.price.toLocaleString()} so‘m × ${item.qty}</small>
+            </div>
+            <div>
+              <button class="size-pill" onclick="changeQty(${idx}, -1)">-</button>
+              <button class="size-pill" onclick="changeQty(${idx}, 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('cartTotal').textContent = total.toLocaleString() + " so‘m";
+    }
+
+    function changeQty(idx, delta) {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      updateCartCount();
+      renderCart();
+    }
+
+    // REGISTRATION
+    async function registerUser() {
+      const name = document.getElementById('regName').value.trim();
+      const phoneRaw = document.getElementById('regPhone').value.trim();
+      const address = document.getElementById('regAddress').value.trim();
+      const pass = document.getElementById('regPass').value;
+      const err = document.getElementById('phoneErr');
+      err.style.display = 'none';
+
+      if (!name || !address || pass.length < 6) {
+        err.textContent = "Barcha maydonlarni to‘ldiring (parol kamida 6 ta belgi)!";
+        err.style.display = 'block';
+        return;
+      }
+      const check = validateUzPhone(phoneRaw);
+      if (!check.valid) {
+        err.textContent = check.msg;
+        err.style.display = 'block';
+        return;
+      }
+      const passHash = await sha256(pass);
+      currentUser = { name, phone: check.formatted, address, passHash };
+      saveData();
+      document.getElementById('authBtn').textContent = `👤 ${name}`;
+      closeModal('authModal');
+      showToast("Muvaffaqiyatli ro‘yxatdan o‘tdingiz!");
+    }
+
+    // ORDER
+    function placeOrder() {
+      if (!currentUser) {
+        closeModal('cartModal');
+        openAuthModal();
+        showToast("Buyurtma berish uchun avval ro‘yxatdan o‘ting!");
+        return;
+      }
+      if (!cart.length) { showToast("Savat bo‘sh!"); return; }
+      const total = cart.reduce((a, b) => a + b.price * b.qty, 0);
+      const order = {
+        id: 'YH-' + Date.now().toString().slice(-5),
+        user: currentUser.name,
+        phone: currentUser.phone,
+        address: currentUser.address,
+        items: [...cart],
+        total,
+        payment: document.getElementById('paymentMethod').value,
+        note: document.getElementById('orderNote').value.trim(),
+        status: 'Kutilmoqda',
+        date: new Date().toLocaleString('uz-UZ')
+      };
+      orders.unshift(order);
+      saveData();
+      cart = [];
+      updateCartCount();
+      closeModal('cartModal');
+      showToast(`Buyurtma #${order.id} qabul qilindi!`);
+    }
+
+    // SUPPORT
+    function sendSupport() {
+      const phone = document.getElementById('supPhone').value.trim();
+      const msg = document.getElementById('supMsg').value.trim();
+      if (!msg) return showToast("Xabar matnini yozing!");
+      supportMsgs.unshift({ id: Date.now(), phone: phone || (currentUser?.phone || 'Noma’lum'), msg, date: new Date().toLocaleString('uz-UZ') });
+      saveData();
+      document.getElementById('supMsg').value = '';
+      closeModal('supportModal');
+      showToast("Xabaringiz adminga yuborildi!");
+    }
+
+    // ADMIN AUTH (Login: Amir, Parol: Amirxon 201101)
+    const ADMIN_LOGIN = 'Amir';
+    const ADMIN_PASS_HASH_PROMISE = sha256('Amirxon 201101');
+
+    async function loginAdmin() {
+      const login = document.getElementById('adminLoginInput').value.trim();
+      const pass = document.getElementById('adminPassInput').value;
+      const hash = await sha256(pass);
+      const targetHash = await ADMIN_PASS_HASH_PROMISE;
+      if (login === ADMIN_LOGIN && hash === targetHash) {
+        document.getElementById('adminLoginView').style.display = 'none';
+        document.getElementById('adminDashView').style.display = 'block';
+        renderAdminOrders();
+        renderAdminProducts();
+        renderAdminSupport();
+        showToast("Admin panelga xush kelibsiz!");
+      } else {
+        showToast("Login yoki parol noto‘g‘ri!");
+      }
+    }
+
+    function logoutAdmin() {
+      document.getElementById('adminLoginView').style.display = 'block';
+      document.getElementById('adminDashView').style.display = 'none';
+    }
+
+    function switchAdminTab(tab, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['orders','products','support'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = (t === tab) ? 'block' : 'none';
+      });
+    }
+
+    function renderAdminOrders() {
+      const el = document.getElementById('tab-orders');
+      if (!orders.length) { el.innerHTML = "<p>Hozircha buyurtmalar yo‘q.</p>"; return; }
+      el.innerHTML = `<table>
+        <thead><tr><th>ID</th><th>Mijoz</th><th>Telefon / Manzil</th><th>Buyurtma</th><th>Jami / To‘lov</th><th>Holat</th></tr></thead>
+        <tbody>
+          ${orders.map((o, i) => `
+            <tr>
+              <td><strong>${o.id}</strong><br><small>${o.date}</small></td>
+              <td>${escapeHTML(o.user)}</td>
+              <td>${escapeHTML(o.phone)}<br><small>${escapeHTML(o.address)}</small></td>
+              <td>${o.items.map(it => `${escapeHTML(it.name)} (${it.size}) ×${it.qty}`).join('<br>')}</td>
+              <td>${o.total.toLocaleString()} so‘m<br><small>${escapeHTML(o.payment)}</small></td>
+              <td>
+                <select onchange="updateOrderStatus(${i}, this.value)">
+                  ${['Kutilmoqda','To‘lov tasdiqlandi','Tayyorlanmoqda','Yetkazildi'].map(s =>
+                    `<option ${o.status===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    function updateOrderStatus(idx, status) {
+      orders[idx].status = status;
+      saveData();
+      showToast("Holat yangilandi!");
+    }
+
+    function addProduct() {
+      const name = document.getElementById('prodName').value.trim();
+      const cat = document.getElementById('prodCat').value;
+      const price = parseInt(document.getElementById('prodPrice').value, 10);
+      const img = document.getElementById('prodImg').value.trim() || "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=700&q=80";
+      const desc = document.getElementById('prodDesc').value.trim();
+      if (!name || !price) return showToast("Nom va narx kiriting!");
+      products.push({ id: Date.now(), name, cat, price, img, desc });
+      saveData();
+      renderFilters();
+      renderMenu();
+      renderAdminProducts();
+      document.getElementById('prodName').value = '';
+      document.getElementById('prodPrice').value = '';
+      document.getElementById('prodImg').value = '';
+      document.getElementById('prodDesc').value = '';
+      showToast("Mahsulot qo‘shildi!");
+    }
+
+    function deleteProduct(id) {
+      products = products.filter(p => p.id !== id);
+      saveData();
+      renderFilters();
+      renderMenu();
+      renderAdminProducts();
+    }
+
+    function renderAdminProducts() {
+      document.getElementById('adminProductsList').innerHTML = `<table>
+        <thead><tr><th>Nomi</th><th>Kategoriya</th><th>Narx</th><th>Amal</th></tr></thead>
+        <tbody>
+          ${products.map(p => `
+            <tr>
+              <td>${escapeHTML(p.name)}</td>
+              <td>${escapeHTML(p.cat)}</td>
+              <td>${p.price.toLocaleString()} so‘m</td>
+              <td><button class="btn btn-danger" style="padding:6px 12px;" onclick="deleteProduct(${p.id})">O‘chirish</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    function renderAdminSupport() {
+      const el = document.getElementById('tab-support');
+      if (!supportMsgs.length) { el.innerHTML = "<p>Support xabarlari yo‘q.</p>"; return; }
+      el.innerHTML = supportMsgs.map(m => `
+        <div style="padding:12px; border:1px solid #d5e2f2; border-radius:12px; margin-bottom:10px;">
+          <strong>${escapeHTML(m.phone)}</strong> <small style="color:var(--muted);">(${m.date})</small>
+          <p style="margin-top:6px;">${escapeHTML(m.msg)}</p>
+        </div>
+      `).join('');
+    }
+
+    // INIT
+    if (currentUser) document.getElementById('authBtn').textContent = `👤 ${currentUser.name}`;
+    renderFilters();
+    renderMenu();
+  </script>
+</body>
+</html>
